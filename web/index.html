@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duo Judge</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #172033;
+      --muted: #62708a;
+      --border: #dbe2ec;
+      --accent: #315efb;
+      --accent-hover: #244bd1;
+      --code-bg: #111827;
+      --code-text: #e5edf8;
+      --shadow: 0 12px 36px rgba(32, 51, 84, .09);
+      --ac: #10884b;
+      --ac-bg: #dcf7e8;
+      --wa: #c02936;
+      --wa-bg: #ffe3e5;
+      --tle: #a55a00;
+      --tle-bg: #fff0d0;
+      --re: #8a34b6;
+      --re-bg: #f5e4ff;
+      --ce: #536173;
+      --ce-bg: #e9edf3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --panel-2: #1c232d;
+        --text: #e6edf3;
+        --muted: #98a7ba;
+        --border: #2b3645;
+        --accent: #7c9cff;
+        --accent-hover: #9ab3ff;
+        --code-bg: #090d13;
+        --code-text: #e6edf3;
+        --shadow: 0 12px 36px rgba(0, 0, 0, .35);
+        --ac: #4bd68b;
+        --ac-bg: #123a26;
+        --wa: #ff7b86;
+        --wa-bg: #421b21;
+        --tle: #ffc45c;
+        --tle-bg: #3c2d10;
+        --re: #d89bff;
+        --re-bg: #352044;
+        --ce: #aebccd;
+        --ce-bg: #293442;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 18px clamp(18px, 4vw, 48px);
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 23px; letter-spacing: -.04em; }
+    .brand span { color: var(--muted); font-size: 13px; }
+
+    .toolchain {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(560px, 55vw);
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .toolchain .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--tle);
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--tle) 18%, transparent);
+    }
+    .toolchain.ready { color: var(--ac); }
+    .toolchain.ready .dot { background: var(--ac); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac) 18%, transparent); }
+    .toolchain.error { color: var(--wa); }
+    .toolchain.error .dot { background: var(--wa); box-shadow: 0 0 0 4px color-mix(in srgb, var(--wa) 18%, transparent); }
+    .toolchain.pending .dot { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .35; transform: scale(.82); } }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 22px;
+      padding: 24px clamp(18px, 4vw, 48px) 48px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+      .toolchain { max-width: 100%; }
+      header { align-items: flex-start; flex-direction: column; gap: 10px; }
+    }
+
+    .panel {
+      min-width: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .problem-pane { display: flex; flex-direction: column; }
+    .problem-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+    .field-label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+    select:focus, textarea:focus, button:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+    .problem-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .statement {
+      padding: 8px 22px 26px;
+      overflow: auto;
+      max-height: calc(100vh - 235px);
+      min-height: 300px;
+    }
+    .statement h1 { font-size: 26px; letter-spacing: -.035em; margin: 20px 0 10px; }
+    .statement h2 { font-size: 20px; margin: 24px 0 8px; }
+    .statement h3 { font-size: 17px; margin: 20px 0 7px; }
+    .statement p { margin: 10px 0; }
+    .statement ul, .statement ol { padding-left: 25px; }
+    .statement code {
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font: .9em/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+    .statement pre {
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      overflow: auto;
+    }
+    .statement pre code { padding: 0; border: 0; background: none; color: inherit; }
+    .statement blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid var(--accent); color: var(--muted); }
+    .statement hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
+    .table-wrap { overflow-x: auto; margin: 12px 0; }
+    .statement table { border-collapse: collapse; min-width: 240px; }
+    .statement th, .statement td { padding: 7px 11px; border: 1px solid var(--border); text-align: left; }
+    .statement th { background: var(--panel-2); }
+    .statement a { color: var(--accent); }
+    .placeholder { color: var(--muted); font-style: italic; }
+
+    .work-pane { display: flex; flex-direction: column; }
+    .editor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    .editor-head strong { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .editor-head span { color: var(--muted); font-size: 12px; }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 390px;
+      resize: vertical;
+      padding: 16px;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      outline: none;
+      background: var(--code-bg);
+      color: var(--code-text);
+      caret-color: #8fb3ff;
+      font: 14px/1.6 ui-monospace, "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+      tab-size: 4;
+    }
+    textarea::selection { background: rgba(124, 156, 255, .3); }
+
+    .actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 16px; }
+    .hint { color: var(--muted); font-size: 12.5px; }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #fff;
+      font: 600 14px/1.2 inherit;
+      cursor: pointer;
+      transition: background .15s ease, transform .1s ease;
+    }
+    @media (prefers-color-scheme: dark) { button { color: #0b1020; } }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .result { border-top: 1px solid var(--border); padding: 16px; }
+    .result[hidden] { display: none; }
+    .result-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .result-head h2 { margin: 0; font-size: 16px; }
+    .verdict {
+      display: inline-block;
+      min-width: 46px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font: 800 11.5px/1.4 ui-monospace, Consolas, monospace;
+      text-align: center;
+      letter-spacing: .04em;
+    }
+    .verdict.AC { color: var(--ac); background: var(--ac-bg); }
+    .verdict.WA { color: var(--wa); background: var(--wa-bg); }
+    .verdict.TLE { color: var(--tle); background: var(--tle-bg); }
+    .verdict.RE { color: var(--re); background: var(--re-bg); }
+    .verdict.CE { color: var(--ce); background: var(--ce-bg); }
+    .error-box {
+      margin: 0 0 12px;
+      padding: 12px;
+      border-radius: 9px;
+      border: 1px solid color-mix(in srgb, var(--wa) 35%, var(--border));
+      background: var(--wa-bg);
+      color: var(--wa);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 12.5px/1.5 ui-monospace, Consolas, monospace;
+    }
+    .error-box[hidden] { display: none; }
+    table.results { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.results th, table.results td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    table.results th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    table.results tr:last-child td { border-bottom: 0; }
+    .mono { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+    .test-note { color: var(--muted); font-size: 12px; }
+    .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Duo Judge</h1>
+      <span>Online Judge chạy local</span>
+    </div>
+    <div id="toolchain" class="toolchain pending" title="Trạng thái toolchain">
+      <span class="dot"></span>
+      <span id="toolchainText">Đang kiểm tra toolchain Zig...</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel problem-pane">
+      <div class="problem-head">
+        <label class="field-label" for="problemSelect">Bài tập</label>
+        <select id="problemSelect" disabled>
+          <option>Đang tải danh sách bài...</option>
+        </select>
+        <div id="problemMeta" class="problem-meta"></div>
+      </div>
+      <article id="statement" class="statement">
+        <p class="placeholder">Chọn một bài để xem đề.</p>
+      </article>
+    </section>
+
+    <section class="panel work-pane">
+      <div class="editor-head">
+        <strong>Lời giải C++</strong>
+        <span>Tab = 4 dấu cách · C++17 · Zig compiler</span>
+      </div>
+      <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Mã nguồn C++">#include &lt;iostream&gt;
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    return 0;
+}
+</textarea>
+      <div class="actions">
+        <span id="hint" class="hint">Đang chuẩn bị...</span>
+        <button id="submitBtn" type="button" disabled>Nộp bài</button>
+      </div>
+
+      <section id="result" class="result" hidden aria-live="polite">
+        <div class="result-head">
+          <h2>Kết quả</h2>
+          <span id="overallVerdict" class="verdict"></span>
+        </div>
+        <pre id="compileMessage" class="error-box" hidden></pre>
+        <div id="testsWrap">
+          <table class="results">
+            <thead>
+              <tr><th>Test</th><th>Verdict</th><th>Thời gian</th><th>Ghi chú</th></tr>
+            </thead>
+            <tbody id="testsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const els = {
+        toolchain: document.getElementById("toolchain"),
+        toolchainText: document.getElementById("toolchainText"),
+        problemSelect: document.getElementById("problemSelect"),
+        problemMeta: document.getElementById("problemMeta"),
+        statement: document.getElementById("statement"),
+        code: document.getElementById("code"),
+        submitBtn: document.getElementById("submitBtn"),
+        hint: document.getElementById("hint"),
+        result: document.getElementById("result"),
+        overallVerdict: document.getElementById("overallVerdict"),
+        compileMessage: document.getElementById("compileMessage"),
+        testsWrap: document.getElementById("testsWrap"),
+        testsBody: document.getElementById("testsBody")
+      };
+
+      const state = {
+        ready: false,
+        submitting: false,
+        problemId: null,
+        detailRequest: 0,
+        statusTimer: null
+      };
+
+      async function api(path, options = {}) {
+        const response = await fetch(path, options);
+        const text = await response.text();
+        let data = text;
+        try { data = text ? JSON.parse(text) : null; } catch (_) { /* keep text */ }
+        if (!response.ok) {
+          const message = data && typeof data === "object" && data.error
+            ? data.error
+            : `HTTP ${response.status}: ${text || response.statusText}`;
+          throw new Error(message);
+        }
+        return data;
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, ch => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[ch]);
+      }
+
+      function inlineMarkdown(escaped) {
+        const codeSpans = [];
+        let text = escaped.replace(/`([^`]+)`/g, (_, code) => {
+          const token = `\u0000CODE${codeSpans.length}\u0000`;
+          codeSpans.push(`<code>${code}</code>`);
+          return token;
+        });
+        text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        text = text.replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+        text = text.replace(
+          /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+        );
+        return text.replace(/\u0000CODE(\d+)\u0000/g, (_, index) => codeSpans[Number(index)]);
+      }
+
+      function splitTableRow(line) {
+        return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+      }
+
+      function isTableSeparator(line) {
+        if (!line.includes("|") && !line.includes("-")) return false;
+        const cells = splitTableRow(line);
+        return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
+      }
+
+      function renderMarkdown(markdown) {
+        const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
+        const html = [];
+        let paragraph = [];
+        let listType = null;
+        let inCode = false;
+        let codeLines = [];
+
+        const flushParagraph = () => {
+          if (!paragraph.length) return;
+          html.push(`<p>${inlineMarkdown(escapeHtml(paragraph.join(" ")))}</p>`);
+          paragraph = [];
+        };
+        const closeList = () => {
+          if (!listType) return;
+          html.push(`</${listType}>`);
+          listType = null;
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+
+          if (inCode) {
+            if (/^\s*```/.test(line)) {
+              html.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+              inCode = false;
+              codeLines = [];
+            } else {
+              codeLines.push(line);
+            }
+            continue;
+          }
+
+          if (/^\s*```/.test(line)) {
+            flushParagraph();
+            closeList();
+            inCode = true;
+            continue;
+          }
+
+          if (!line.trim()) {
+            flushParagraph();
+            closeList();
+            continue;
+          }
+
+          const heading = line.match(/^(#{1,6})\s+(.*)$/);
+          if (heading) {
+            flushParagraph();
+            closeList();
+            const level = heading[1].length;
+            html.push(`<h${level}>${inlineMarkdown(escapeHtml(heading[2]))}</h${level}>`);
+            continue;
+          }
+
+          if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+            flushParagraph();
+            closeList();
+            html.push("<hr>");
+            continue;
+          }
+
+          if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+            flushParagraph();
+            closeList();
+            const header = splitTableRow(line);
+            const rows = [];
+            i += 2;
+            while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+              rows.push(splitTableRow(lines[i]));
+              i++;
+            }
+            i--;
+            html.push(
+              '<div class="table-wrap"><table><thead><tr>' +
+              header.map(cell => `<th>${inlineMarkdown(escapeHtml(cell))}</th>`).join("") +
+              "</tr></thead><tbody>" +
+              rows.map(row => "<tr>" + row.map(cell => `<td>${inlineMarkdown(escapeHtml(cell))}</td>`).join("") + "</tr>").join("") +
+              "</tbody></table></div>"
+            );
+            continue;
+          }
+
+          const unordered = line.match(/^\s*[-*+]\s+(.*)$/);
+          const ordered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+          if (unordered || ordered) {
+            flushParagraph();
+            const type = unordered ? "ul" : "ol";
+            if (listType !== type) {
+              closeList();
+              html.push(`<${type}>`);
+              listType = type;
+            }
+            html.push(`<li>${inlineMarkdown(escapeHtml((unordered || ordered)[1]))}</li>`);
+            continue;
+          }
+
+          const quote = line.match(/^\s*>\s?(.*)$/);
+          if (quote) {
+            flushParagraph();
+            closeList();
+            html.push(`<blockquote>${inlineMarkdown(escapeHtml(quote[1]))}</blockquote>`);
+            continue;
+          }
+
+          closeList();
+          paragraph.push(line.trim());
+        }
+
+        if (inCode) html.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+        flushParagraph();
+        closeList();
+        return html.join("\n");
+      }
+
+      function updateSubmitState() {
+        const hasProblem = Boolean(state.problemId);
+        const hasCode = els.code.value.trim().length > 0;
+        const enabled = state.ready && hasProblem && hasCode && !state.submitting;
+        els.submitBtn.disabled = !enabled;
+        if (state.submitting) {
+          els.submitBtn.innerHTML = '<span class="spinner"></span>Đang chấm...';
+          els.hint.textContent = "Bài nộp đang được chấm tuần tự.";
+        } else {
+          els.submitBtn.textContent = "Nộp bài";
+          els.hint.textContent = !state.ready
+            ? "Chờ toolchain Zig sẵn sàng."
+            : hasProblem
+              ? "Ctrl + Enter để nộp nhanh."
+              : "Chọn một bài tập.";
+        }
+      }
+
+      function renderToolchain(status) {
+        state.ready = Boolean(status && status.ready);
+        els.toolchain.classList.remove("pending", "ready", "error");
+        if (status && status.ready) {
+          els.toolchain.classList.add("ready");
+          els.toolchainText.textContent = `Zig ${status.version || ""} sẵn sàng`.trim();
+        } else if (status && status.phase === "error") {
+          els.toolchain.classList.add("error");
+          els.toolchainText.textContent = `Toolchain lỗi: ${status.message}`;
+        } else {
+          els.toolchain.classList.add("pending");
+          els.toolchainText.textContent = `Đang tải Zig... ${status && status.message ? status.message : ""}`.trim();
+        }
+        updateSubmitState();
+      }
+
+      async function refreshStatus() {
+        clearTimeout(state.statusTimer);
+        try {
+          const status = await api("/api/status");
+          renderToolchain(status);
+          if (!status.ready && status.phase !== "error") {
+            state.statusTimer = setTimeout(refreshStatus, 1800);
+          }
+        } catch (error) {
+          els.toolchain.classList.remove("pending", "ready");
+          els.toolchain.classList.add("error");
+          els.toolchainText.textContent = `Không đọc được trạng thái: ${error.message}`;
+          state.ready = false;
+          updateSubmitState();
+          state.statusTimer = setTimeout(refreshStatus, 4000);
+        }
+      }
+
+      async function loadProblems() {
+        try {
+          const problems = await api("/api/problems");
+          els.problemSelect.innerHTML = "";
+          if (!problems.length) {
+            const option = new Option("Chưa có bài tập", "");
+            els.problemSelect.add(option);
+            els.statement.innerHTML = '<p class="placeholder">Thư mục problems/ chưa có bài hợp lệ.</p>';
+            return;
+          }
+          for (const problem of problems) {
+            els.problemSelect.add(new Option(`${problem.id} · ${problem.title}`, problem.id));
+          }
+          els.problemSelect.disabled = false;
+          await loadProblem(problems[0].id);
+        } catch (error) {
+          els.statement.innerHTML = `<p class="placeholder">Không tải được danh sách bài: ${escapeHtml(error.message)}</p>`;
+        }
+      }
+
+      async function loadProblem(id) {
+        const request = ++state.detailRequest;
+        state.problemId = id;
+        els.problemSelect.value = id;
+        els.problemMeta.innerHTML = "";
+        els.statement.innerHTML = '<p class="placeholder">Đang tải đề...</p>';
+        updateSubmitState();
+        try {
+          const problem = await api(`/api/problems/${encodeURIComponent(id)}`);
+          if (request !== state.detailRequest) return;
+          els.problemMeta.innerHTML =
+            `<span class="chip">${problem.time_limit_ms} ms</span>` +
+            `<span class="chip">${problem.memory_limit_mb} MB</span>` +
+            `<span class="chip">${problem.statement ? "Markdown" : "Chưa có đề"}</span>`;
+          els.statement.innerHTML = problem.statement
+            ? renderMarkdown(problem.statement)
+            : '<p class="placeholder">Bài này chưa có statement.md.</p>';
+        } catch (error) {
+          if (request !== state.detailRequest) return;
+          els.statement.innerHTML = `<p class="placeholder">Không tải được đề: ${escapeHtml(error.message)}</p>`;
+        }
+      }
+
+      function verdictClass(verdict) {
+        return ["AC", "WA", "TLE", "RE", "CE"].includes(verdict) ? verdict : "CE";
+      }
+
+      function renderResult(result) {
+        els.result.hidden = false;
+        els.overallVerdict.className = `verdict ${verdictClass(result.verdict)}`;
+        els.overallVerdict.textContent = result.verdict;
+        els.compileMessage.hidden = !result.compile_message;
+        els.compileMessage.textContent = result.compile_message || "";
+        els.testsBody.innerHTML = "";
+        for (const test of result.tests || []) {
+          const row = document.createElement("tr");
+          const cells = [
+            { text: String(test.test), className: "mono" },
+            { html: `<span class="verdict ${verdictClass(test.verdict)}">${escapeHtml(test.verdict)}</span>` },
+            { text: `${test.time_ms} ms`, className: "mono" },
+            { text: test.message || "", className: "test-note" }
+          ];
+          for (const value of cells) {
+            const cell = document.createElement("td");
+            if (value.className) cell.className = value.className;
+            if (value.html !== undefined) cell.innerHTML = value.html;
+            else cell.textContent = value.text;
+            row.appendChild(cell);
+          }
+          els.testsBody.appendChild(row);
+        }
+        els.testsWrap.hidden = !(result.tests && result.tests.length);
+        if (!result.tests || !result.tests.length) {
+          els.testsWrap.hidden = true;
+        }
+      }
+
+      function renderSubmitError(error) {
+        els.result.hidden = false;
+        els.overallVerdict.className = "verdict RE";
+        els.overallVerdict.textContent = "LỖI";
+        els.compileMessage.hidden = false;
+        els.compileMessage.textContent = error.message;
+        els.testsBody.innerHTML = "";
+        els.testsWrap.hidden = true;
+      }
+
+      async function submit() {
+        if (!state.ready || !state.problemId || !els.code.value.trim() || state.submitting) return;
+        state.submitting = true;
+        updateSubmitState();
+        els.result.hidden = true;
+        try {
+          const result = await api("/api/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ problem_id: state.problemId, code: els.code.value })
+          });
+          renderResult(result);
+        } catch (error) {
+          renderSubmitError(error);
+        } finally {
+          state.submitting = false;
+          updateSubmitState();
+        }
+      }
+
+      els.problemSelect.addEventListener("change", event => {
+        if (event.target.value) loadProblem(event.target.value);
+      });
+      els.code.addEventListener("input", updateSubmitState);
+      els.code.addEventListener("keydown", event => {
+        if (event.key !== "Tab") return;
+        event.preventDefault();
+        const start = els.code.selectionStart;
+        const end = els.code.selectionEnd;
+        const value = els.code.value;
+        els.code.value = value.slice(0, start) + "    " + value.slice(end);
+        els.code.selectionStart = els.code.selectionEnd = start + 4;
+      });
+      els.code.addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          submit();
+        }
+      });
+      els.submitBtn.addEventListener("click", submit);
+
+      refreshStatus();
+      loadProblems();
+    })();
+  </script>
+</body>
+</html>
